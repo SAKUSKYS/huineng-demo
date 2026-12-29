@@ -30,7 +30,7 @@ def build(target, local):
         subprocess.run(args, cwd=app, check=True, env={**os.environ, "PYTHON": sys.executable, **env})
 
     run(npm, "ci", "--prefer-offline", "--ignore-scripts", "--no-audit", "--no-fund")
-    run(*python, "-m", "unittest", "experience.tools.test_replay")
+    run(*python, "-m", "unittest", "experience.tools.test_replay", "experience.tools.test_package")
     tests = sorted((app / "experience/tools").glob("test-*.mjs"))
     if not tests:
         raise ValueError("缺少体验站测试")

@@ -4,7 +4,8 @@ from hashlib import sha256
 from html.parser import HTMLParser
 import json
 from pathlib import Path
-from zipfile import ZipFile, ZIP_DEFLATED
+from time import localtime
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 ALLOWED = {'.html', '.js', '.mjs', '.json', '.css', '.mp4', '.webp', '.jpg', '.png', '.svg', '.woff2', '.ttf', '.webm'}
@@ -22,6 +23,52 @@ class LoginPage(HTMLParser):
             self.fields[attrs['id']] = attrs
         if tag == 'script' and attrs.get('src'):
             self.scripts.append(attrs['src'])
+
+
+def write_archive(output, entries):
+    output.parent.mkdir(exist_ok=True, parents=True)
+    names = set()
+    stamp = localtime()[:6]
+    with ZipFile(output, 'x', compression=ZIP_DEFLATED) as bundle:
+        for name, data in entries:
+            if name in names:
+                raise ValueError(f'重复文件 {name}')
+            names.add(name)
+            # Default writestr(str, ...) metadata can leave root-owned pages at 0600.
+            entry = ZipInfo(name, stamp)
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            bundle.writestr(entry, data, compress_type=ZIP_DEFLATED)
+    with ZipFile(output) as bundle:
+        if (bundle.testzip() is not None or set(bundle.namelist()) != names
+                or any(i.create_system != 3 or i.external_attr >> 16 != 0o100644
+                       for i in bundle.infolist())):
+            raise ValueError('部署包内容或静态文件权限校验失败')
+    print(output, len(names), output.stat().st_size)
+
+
+def patch(output, previous, current):
+    with ZipFile(previous) as old, ZipFile(current) as new:
+        for bundle in (old, new):
+            if 'dist/index.html' not in bundle.namelist() or len(bundle.namelist()) != len(set(bundle.namelist())):
+                raise ValueError('请提供两个未修改的完整部署包')
+        if new.read('server.mjs') != old.read('server.mjs'):
+            raise ValueError('服务端有变动，请升级完整部署包')
+        baseline = set(old.namelist())
+        changed = []
+        for name in new.namelist():
+            if name in ('README.md', 'server.mjs'):
+                continue
+            path = name.removeprefix('dist/')
+            if (path == name or '\\' in path or ':' in path or Path(path).suffix not in ALLOWED
+                    or any(not p or p.startswith('.') or '.local.' in p for p in path.split('/'))):
+                raise ValueError(f'非法静态文件 {name}')
+            if name not in baseline or new.read(name) != old.read(name):
+                changed.append(path)
+        if not changed:
+            raise ValueError('两个版本的静态文件相同')
+        changed.sort(key=lambda p: (p.endswith('.html'), p))
+        write_archive(output, ((path, new.read('dist/' + path)) for path in changed))
 
 
 def package(output):
@@ -60,16 +107,16 @@ def package(output):
         assert data(site+'-history')['source'] == 'simulation'
         assert data(site+'-reports')['items']
         assert data(site+'-activity')['events']
-    output.parent.mkdir(exist_ok=True,parents=True)
-    with ZipFile(output, 'x', compression=ZIP_DEFLATED) as bundle:
-        for name,path in sorted(files.items()):
-            bundle.write(path,name)
-    with ZipFile(output) as bundle:
-        assert bundle.testzip() is None and set(bundle.namelist()) == set(files)
-    print(output, len(files), output.stat().st_size)
+    write_archive(output, ((name, path.read_bytes()) for name, path in sorted(files.items())))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
-    package(parser.parse_args().output)
+    parser.add_argument('--diff', nargs=2, type=Path, metavar=('OLD_ZIP', 'NEW_ZIP'),
+                        help='比较前后两个完整部署包，生成直接覆盖 dist 的静态增量包')
+    args = parser.parse_args()
+    if args.diff:
+        patch(args.output, *args.diff)
+    else:
+        package(args.output)

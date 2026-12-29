@@ -36,10 +36,13 @@
 
 1. 在构建进程设置 `HN_EXPERIENCE_PASSWORD`，使用至少 8 位、无换行的公开体验专用口令。**登录页预填「演示账号」和口令，口令在 `dist/index.html` 中公开可读。** 访客点击「登录」后进入项目中心或原先打开的站内页面。禁止复用其他密码。构建不再读取 `experience/access.local.json`，自动验收使用同一环境变量。
 2. 执行 `node experience/build.mjs`。脚本在临时目录组装 Vue、管理页面及网关离线数据，成功后替换本地 experience/dist。原客户站的配置、活动版本和数据均不改变。
-3. 执行 `python -B -X utf8 -m unittest experience.tools.test_replay` 和 `node --test "experience/tools/test-*.mjs"`。本机另开终端运行 `node experience/preview.mjs`，在原终端运行 `node experience/tools/check.mjs --all`。预览及验收默认使用 127.0.0.1 的 18768 端口，均可用 HN_EXPERIENCE_PORT 调整。
+3. 执行 `python -B -X utf8 -m unittest experience.tools.test_replay experience.tools.test_package` 和 `node --test "experience/tools/test-*.mjs"`。本机另开终端运行 `node experience/preview.mjs`，在原终端运行 `node experience/tools/check.mjs --all`。预览及验收默认使用 127.0.0.1 的 18768 端口，均可用 HN_EXPERIENCE_PORT 调整。
 4. 通过验收后运行 `python -B -X utf8 experience/tools/package.py output/huineng-demo.zip`。每版指定新的文件名，保留上次已验收的整包。不要把构建口令、本地配置或生成的压缩包上传到公开仓库。
+5. 仅更新静态资源时，运行 `python -B -X utf8 experience/tools/package.py output/patch.zip --diff output/old.zip output/new.zip`。依次传入线上基线和新版的完整部署包。工具将新资源排在页面入口前，并核验 ZIP 内文件的 Unix 权限为 `0644`。若服务端脚本也有变化，请用完整包升级。
 
 ## 宝塔部署
+
+静态增量包直接解压到现有的 `dist/`，覆盖同名文件，保留其他资源。完整包解压到上一级目录。覆盖后检查四个站点入口及其引用的脚本。若 Nginx 报 403 且日志提示 Permission denied，请确认静态文件对工作进程可读，父目录可进入。建议公开文件使用 `644`，目录使用 `755`。
 
 1. 在 DNS 中将 demo 子域名指向体验服务器，设置独立 HTTPS 证书。若使用 Cloudflare 代理，确认源站证书有效。避免对登录配置、页面、JSON 和 API 使用整站缓存。
 2. 将发布包解压到单独目录，例如 `/www/wwwroot/huineng-demo`。宝塔选择「网站 → HTML 项目」，网站根目录只指向 `/www/wwwroot/huineng-demo/dist`，默认文档 index.html。关闭目录浏览。静态服务器应支持 HEAD，MP4 范围请求返回 206。不要将整个解压目录公开。
