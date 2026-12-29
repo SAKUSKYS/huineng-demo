@@ -31,7 +31,7 @@
 
 从各仓库选定的提交组装开发目录，保留同级独立官网的公开图标、运维页面、三维模型和网关包。进入汇能智能目录，按平台的依赖锁文件安装依赖。需要 Node.js、Python 及本机浏览器。仅在确认同步时执行构建，不监听开发分支。
 
-1. 在构建进程设置 `HN_EXPERIENCE_PASSWORD`。账号为「演示账号」。也可用未纳入版本管理的 `experience/access.local.json` 的 password 字段供构建读取。禁止使用生产口令。自动验收仍从环境变量读取。
+1. 在构建进程设置 `HN_EXPERIENCE_PASSWORD`，使用至少 8 位、无换行的公开体验专用口令。**登录页预填「演示账号」和口令，口令在 `dist/index.html` 中公开可读。** 访客点击「登录」后进入项目中心或原先打开的站内页面。禁止复用其他密码。构建不再读取 `experience/access.local.json`，自动验收使用同一环境变量。
 2. 执行 `node experience/build.mjs`。脚本在临时目录组装 Vue、管理页面及网关离线数据，成功后替换本地 experience/dist。原客户站的配置、活动版本和数据均不改变。
 3. 执行 `python -B -X utf8 -m unittest experience.tools.test_replay` 和 `node --test "experience/tools/test-*.mjs"`。本机另开终端运行 `node experience/preview.mjs`，在原终端运行 `node experience/tools/check.mjs --all`。预览及验收默认使用 127.0.0.1 的 18768 端口，均可用 HN_EXPERIENCE_PORT 调整。
 4. 通过验收后运行 `python -B -X utf8 experience/tools/package.py output/huineng-demo.zip`。每版指定新的文件名，保留上次已验收的整包。不要把构建口令、本地配置或生成的压缩包上传到公开仓库。

@@ -18,7 +18,7 @@ def build(target, local):
     if password is None:
         if not sys.stdin.isatty():
             raise ValueError("非交互构建请设置 HN_EXPERIENCE_PASSWORD")
-        password = getpass("体验站专用口令（至少 8 位）：")
+        password = getpass("体验专用口令会公开预填到登录页，请输入至少 8 位，切勿复用其他密码：")
     if len(password) < 8:
         raise ValueError("体验站口令至少 8 位")
 

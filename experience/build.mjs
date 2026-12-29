@@ -80,10 +80,17 @@ function routes() {
   }
 }
 
+// The prefilled password is public. Never publish a fallback from a local configuration file.
+const password = process.env.HN_EXPERIENCE_PASSWORD
+delete process.env.HN_EXPERIENCE_PASSWORD
+if (!password || password.length < 8 || /[\r\n]/.test(password))
+  throw Error('请用 HN_EXPERIENCE_PASSWORD 提供可公开的体验专用口令（至少 8 位，不能含换行）')
+const digest = createHash('sha256').update(password).digest('hex')
+const login = await read('experience/portal/index.html')
+const marker = 'value="{{DEMO_PASSWORD}}"'
+if (!login.includes(marker)) throw Error('登录页缺少体验口令占位符')
+const escaped = password.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 // Only build the shared Vue application once. The small HTML entries select the site profile.
-const secret = process.env.HN_EXPERIENCE_PASSWORD || JSON.parse(await read('experience/access.local.json')).password
-if (typeof secret !== 'string' || secret.length < 8) throw Error('请提供体验专用口令')
-const digest = createHash('sha256').update(secret).digest('hex')
 const out = await mkdtemp(join(root,'.build-'))
 const dist = join(root,'dist')
 try {
@@ -105,9 +112,10 @@ try {
   }
   const portal = join(root,'portal')
   // Only the optional Node API loads replay.mjs from disk.
-  for (const name of ['center.css','guard.js','index.html','replay.mjs']) {
+  for (const name of ['center.css','guard.js','replay.mjs']) {
     await cp(join(portal,name),join(out,name))
   }
+  await writeFile(join(out,'index.html'),login.replace(marker,()=>`value="${escaped}"`))
   await writeFile(join(out,'center.js'),await browserEntry('./portal/center.mjs'))
   await cp(join(workspace,'../huineng-website/public/assets/img/mark-180.png'),join(out,'mark.png'))
   await mkdir(join(out,'data'))

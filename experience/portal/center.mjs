@@ -32,14 +32,13 @@ byId('login').onsubmit=async event=>{
       access.start()
       return
     }
-    status.textContent='演示账号或密码不正确。'
-    password.focus()
+    status.textContent='演示账号或密码不正确，已恢复演示账号和密码。'
   } catch {
     status.textContent='无法载入登录配置，请刷新重试。'
   } finally {
     submit.disabled=false
-    password.value=''
     reveal(false)
+    byId('login').reset()
   }
 }
 

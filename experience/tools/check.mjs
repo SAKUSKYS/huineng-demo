@@ -119,20 +119,32 @@ try {
   await page.goto(base+'/solar/index.html#/points',{waitUntil:'commit'})
   await page.locator('#login').waitFor()
   assert.equal(page.url(),base+'/')
+  const usernameInput = page.locator('#username')
   const passwordInput = page.locator('#password')
-  await passwordInput.fill(randomUUID())
-  await page.locator('#login [type=submit]').click()
-  await page.locator('#error').filter({hasText:'不正确'}).waitFor()
-  assert.ok(!await passwordInput.inputValue() && !await page.evaluate(()=>window.HNExperience.loggedIn()))
-  await passwordInput.fill(password)
-  await page.locator('#login [type=submit]').click()
+  const loginButton = page.locator('#login [type=submit]')
+  async function checkDefaults() {
+    assert.equal(await usernameInput.inputValue(),'演示账号')
+    assert.equal(await passwordInput.getAttribute('type'),'password')
+    assert.ok(await passwordInput.inputValue()===password,'未预填正确的体验口令')
+    assert.ok(!await page.evaluate(()=>window.HNExperience.loggedIn()))
+  }
+  await checkDefaults()
+  await page.locator('#show').click()
+  assert.equal(await passwordInput.getAttribute('type'),'text')
+  for (const input of [passwordInput,usernameInput]) {
+    await input.fill(randomUUID().slice(0,24))
+    await loginButton.click()
+    await page.locator('#error').filter({hasText:'不正确'}).waitFor()
+    await checkDefaults()
+  }
+  await loginButton.click()
   await page.waitForURL(base+'/solar/#/points')
   await page.locator('.points-layout').waitFor()
   await page.reload()
   await page.locator('.points-layout').waitFor()
   assert.equal(page.url(),base+'/solar/#/points')
   const sites = await page.evaluate(async()=>await (await fetch('/data/sites.json')).json())
-  console.log('通过错误口令、直链登录和无 .html 刷新检查')
+  console.log('通过账号密码预填、错误输入恢复、直链登录和无 .html 刷新检查')
 
   let count = 0
   for (const site of stations) {
@@ -165,13 +177,21 @@ try {
   await page.setViewportSize({width:390,height:844})
   await center()
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await page.evaluate(()=>sessionStorage.setItem('hn.demo.test','1'))
+  await page.locator('#reset-button').click()
+  await page.locator('#restore').click()
+  await page.locator('#center #load small').waitFor()
+  assert.ok(await page.evaluate(()=>window.HNExperience.loggedIn() && sessionStorage.getItem('hn.demo.test')===null))
   await page.locator('#logout').click()
   await page.locator('#login').waitFor()
   assert.ok(await page.evaluate(()=>!window.HNExperience.loggedIn() &&
     Object.keys(sessionStorage).every(key=>!key.startsWith('hn.demo.'))))
-  assert.ok(!await passwordInput.inputValue())
+  await checkDefaults()
+  await loginButton.click()
+  await page.locator('#center #load small').waitFor()
+  assert.equal(page.url(),base+'/')
   if (!problems.size)
-    console.log('通过 4 站入口、6 个管理目录、390px 首页及退出清理检查'+(all?'，共 '+count+' 个模块':''))
+    console.log('通过 4 站入口、6 个管理目录、390px 首页、恢复初始环境及退出后直接登录检查'+(all?'，共 '+count+' 个模块':''))
 } catch (error) {
   problem(error.message)
 } finally {

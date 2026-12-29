@@ -14,7 +14,7 @@ cd huineng-demo
 python -B -X utf8 build.py ../demo-build
 ```
 
-按提示输入体验站专用口令。账号为「演示账号」。非交互构建可通过环境变量 `HN_EXPERIENCE_PASSWORD` 指定口令。网页资源可以直接读取，请勿放入生产口令、真实用户数据或现场配置。
+按提示输入体验站专用口令，非交互构建可用环境变量 `HN_EXPERIENCE_PASSWORD` 指定。登录页会预填「演示账号」及口令，访客可直接点击「登录」。**口令会以明文写入部署包的 `dist/index.html`，任何人都可以查看。** 仅使用可公开的体验专用口令，请勿复用其他密码、放入真实用户数据或现场配置。
 
 构建脚本从 [sources.json](sources.json) 锁定的五个提交提取依赖，安装 npm 锁定版本，运行 Python 和 Node 测试，生成 `../demo-build/huineng-demo.zip`。构建目录须位于本仓库外，每次指定新目录。已有同级分仓时可运行 `python -B -X utf8 build.py ../demo-local --local`，直接读取本地 Git 对象。首次安装 npm 依赖仍需联网。
 
