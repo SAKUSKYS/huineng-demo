@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
+import { browserEntry } from '../browser-entry.mjs'
 
 const provider = new URL('../../provider/site/', import.meta.url)
 const control = new URL('../../control/site/', import.meta.url)
@@ -197,9 +198,8 @@ export async function buildOps(out) {
       await emit(directory.split('/')[0] + '/' + file, await readFile(new URL(file, base), 'utf8'))
     }
   }
-  for (const file of ['experience.js', 'experience.css']) {
-    await emit('manage/' + file, await readFile(new URL(file, import.meta.url), 'utf8'))
-  }
+  await emit('manage/experience.css', await readFile(new URL('experience.css', import.meta.url), 'utf8'))
+  await emit('manage/experience.js', await browserEntry('./ops/experience.js'))
   for (const name of modules) {
     const source = await readFile(new URL(name + '.js', provider), 'utf8')
     await emit('manage/' + name + '.js', imports + adaptProvider(name, source))

@@ -1,4 +1,4 @@
-import { frameAt } from '/replay.mjs'
+import { frameAt } from '../portal/replay.mjs'
 
 // This module is a dependency of each entry point. A missing module stops the
 // app before it can call fetch. Only these seven static resources go on the wire.

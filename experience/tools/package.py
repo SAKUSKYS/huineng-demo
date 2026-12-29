@@ -22,6 +22,12 @@ def package(output):
         files[name.as_posix()] = path
     for page in ('', 'enterprise/', 'power/', 'solar/', 'storage/', 'manage/', 'status/', 'control/'):
         assert 'dist/'+page+'index.html' in files
+    # The Node API imports replay.mjs from disk. Browsers only load .js.
+    assert 'dist/replay.mjs' in files
+    assert 'src="/center.js"' in files['dist/index.html'].read_text(encoding='utf8')
+    for path in ('dist/index.html', 'dist/center.js', 'dist/manage/experience.js'):
+        if '.mjs' in files[path].read_text(encoding='utf8'):
+            raise ValueError(f'{path} 仍引用 .mjs，请重新构建页面脚本')
     for site in ('enterprise', 'power', 'solar', 'storage'):
         def data(key):
             return json.loads(files['dist/data/'+key+'.json'].read_text(encoding='utf8'))

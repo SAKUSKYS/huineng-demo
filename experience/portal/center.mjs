@@ -94,3 +94,4 @@ async function openCenter() {
 }
 if (access.loggedIn()) openCenter().catch(()=>{byId('failure').textContent='回放数据加载失败，请刷新后重试。'})
 else byId('access').hidden=false
+byId('boot').remove()

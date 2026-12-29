@@ -39,16 +39,8 @@
 ## 宝塔部署
 
 1. 在 DNS 中将 demo 子域名指向体验服务器，设置独立 HTTPS 证书。若使用 Cloudflare 代理，确认源站证书有效。避免对登录配置、页面、JSON 和 API 使用整站缓存。
-2. 将发布包解压到单独目录，例如 `/www/wwwroot/huineng-demo`。宝塔选择「网站 → HTML 项目」，网站根目录只指向 `/www/wwwroot/huineng-demo/dist`，默认文档 index.html。关闭目录浏览。静态服务器应支持 HEAD，MP4 范围请求返回 206，.mjs 使用 JavaScript MIME 类型。不要将整个解压目录公开。
-3. 仅网页体验无需运行 Node。不要在公网运行开发预览服务。如服务器没有配置 mjs 类型，在对应 Nginx 站点中加入以下规则并检查配置。
-
-```nginx
-location ~ \.mjs$ {
-    default_type application/javascript;
-    try_files $uri =404;
-}
-```
-
+2. 将发布包解压到单独目录，例如 `/www/wwwroot/huineng-demo`。宝塔选择「网站 → HTML 项目」，网站根目录只指向 `/www/wwwroot/huineng-demo/dist`，默认文档 index.html。关闭目录浏览。静态服务器应支持 HEAD，MP4 范围请求返回 206。不要将整个解压目录公开。
+3. 网页只需静态托管，无需启动 Node 或调整 .mjs 类型。首页使用 `/center.js`，各管理页共用 `/manage/experience.js`。这两个文件应返回 JavaScript 类型。保留 dist/replay.mjs，供可选的 Android 服务在本机读取。升级后刷新首页并检查登录和管理菜单，如果仍请求 center.mjs，请清除首页缓存。不要在公网运行开发预览服务。
 4. 如需 Android 体验，在宝塔「Node 项目」新建独立项目，根目录为 dist 的上一级，启动命令 `node server.mjs`，无需安装额外依赖，默认仅监听 127.0.0.1 的 18769 端口。若修改环境变量 PORT，同步修改下方代理端口。将此规则加入 demo 域名的 Nginx 配置，保留原路径和来源请求头。
 
 ```nginx

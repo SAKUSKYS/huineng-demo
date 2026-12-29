@@ -47,6 +47,10 @@ try {
   await context.route('**/*',async route=>{
     const request = route.request()
     const url = new URL(request.url())
+    if (url.pathname.endsWith('.mjs')) {
+      problem('浏览器不能依赖服务器识别 .mjs 文件类型 '+url.pathname)
+      return route.abort()
+    }
     if (url.origin!==base || /\/api(?:\/|$)/.test(url.pathname) || !['GET','HEAD'].includes(request.method())) {
       problem('拦截实际请求 '+request.method()+' '+url.origin+url.pathname)
       return route.abort()

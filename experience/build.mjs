@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { exportActivity } from './tools/activity.mjs'
+import { browserEntry } from './browser-entry.mjs'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const workspace = dirname(root)
@@ -102,7 +103,12 @@ try {
   for (const name of ['appearance-bootstrap-v5.js','brand.svg','grid-valley.webp','access-campus.webp','glass-v2-wind.jpg','gongan.png','twin-preview','twin-tiles','patrol','screen-flow','noto-sans-sc-license.html']) {
     await cp(join(workspace,'public',name),join(out,name),{recursive:true})
   }
-  await cp(join(root,'portal'),out,{recursive:true})
+  const portal = join(root,'portal')
+  // Only the optional Node API loads replay.mjs from disk.
+  for (const name of ['center.css','guard.js','index.html','replay.mjs']) {
+    await cp(join(portal,name),join(out,name))
+  }
+  await writeFile(join(out,'center.js'),await browserEntry('./portal/center.mjs'))
   await cp(join(workspace,'../huineng-website/public/assets/img/mark-180.png'),join(out,'mark.png'))
   await mkdir(join(out,'data'))
   await writeFile(join(out,'data','access.json'),JSON.stringify({user:'演示账号',digest}))
