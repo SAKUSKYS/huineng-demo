@@ -13,11 +13,13 @@ from datetime import datetime
 import json
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
+from calculated_points import Formula, WINDOW
 from gateway.catalog import instance_bindings, point_ids, validate_inventory
 from gateway.energy import power_balance
 from gateway.model import DEVICE_NAMES, POINT_IDS, bound_values, sampled_values
@@ -96,6 +98,48 @@ def _rollup(point, archive, history, current):
         changed = timestamp // ENERGY_BUCKET - first + 1
         states.append(dict(result, tail=trend[-changed:]))
     return dict(closed=closed, states=states)
+
+
+def _calculated(profile, telemetry, frames, compact):
+    """Evaluate the same-stream formulas offline, never in the browser."""
+    points = telemetry["points"]
+    scope = {p["id"]: SimpleNamespace(stream=p.get("gatewayId", telemetry["delivery"]["gatewayId"]))
+             for p in points}
+    candidates = []
+    if "in1.p" in scope:
+        total = " + ".join(f"[out{i}.p]" for i in range(1, 5))
+        candidates.extend([("出线总有功功率", total), ("进出线功率差", "[in1.p] - (" + total + ")")])
+    if "ess1.tmax" in scope:
+        candidates.extend([("单体温差", "[ess1.tmax] - [ess1.tmin]"),
+                           ("单体压差", "[ess1.vmax] - [ess1.vmin]")])
+    for point in points:
+        code, measure = point["id"].split(".")
+        if measure == "pdc" and code.startswith("pv"):
+            candidates.append((point["device"] + "交直流功率差", f"[{code}.pdc] - [{code}.p]"))
+        if measure == "ia" and all(f"{code}.i{phase}" in scope for phase in "abc"):
+            phases = " + ".join(f"[{code}.i{phase}]" for phase in "abc")
+            candidates.append((point["device"] + "三相平均电流", "(" + phases + ") / 3"))
+    rows = []
+    for index, (name, expression) in enumerate(candidates):
+        formula = Formula(expression, scope)
+        number = (list(PROJECTS).index(profile) + 1) * 1000 + index
+        rows.append((formula, dict(id=f"calc-{number:032x}", name=name, formula=expression,
+                                  unit=formula.unit, keys=formula.keys, gatewayId=formula.store.stream,
+                                  values=[])))
+    # A small pre-roll supplies history for the first view. It is deliberately
+    # separate from the receipt counter and from all physical point catalogs.
+    now = telemetry["timestamp"]
+    samples = [compact(t)["values"] for t in range(now - WINDOW, now, INTERVAL_MS)]
+    samples.append([p["value"] for p in points])
+    samples.extend(row["values"] for row in frames)
+    for values in samples:
+        raw = dict(zip(scope, values))
+        for formula, row in rows:
+            value, error = formula.calculate(raw)
+            if error:
+                raise ValueError(error)
+            row["values"].append(value)
+    return dict(start=now - WINDOW, window=WINDOW, rows=[row for _, row in rows])
 
 
 def build_replay(profile, *, start_ms=START_MS):
@@ -177,7 +221,8 @@ def build_replay(profile, *, start_ms=START_MS):
         current = [(start_ms, telemetry["points"][i]["value"])]
         current.extend((r["timestamp"], r["values"][i]) for r in frames)
         summaries[point] = _rollup(point, archive, past, current)
-    return dict(telemetry=telemetry, frames=frames, history=history, archive=archive, summaries=summaries)
+    return dict(telemetry=telemetry, frames=frames, history=history, archive=archive, summaries=summaries,
+                calculated=_calculated(profile, telemetry, frames, compact))
 
 
 def _write(path, payload):

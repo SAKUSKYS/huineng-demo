@@ -44,7 +44,7 @@ function htmlPage(source, directory, id, styles) {
     id === 'monitor' ? '检测演示页面与网关样本的可读性' : '网关快照 · 编辑仅在当前标签页有效'
   const strip = '<div class="ops-demo"><b>在线体验</b><span>' + note + '</span>' +
     (id === 'provider' ? '' : '<a href="/manage/">服务方主平台</a>') +
-    '<div data-demo-nav></div></div>'
+    '<div data-demo-nav><span data-hn-language></span></div></div>'
   source = source.replace(/\b(src|href)="\/?([\w-]+\.(css|js))(?:\?[^"]*)?"/g, (_, attr, name, type) => {
     if (type === 'css') styles.add(name)
     return attr + '="/' + base + '/' + name + '"'
@@ -109,20 +109,18 @@ function adaptProvider(name, source) {
       source = required(source, /const scopeNote = .*/, "const scopeNote = '仅修改本次体验的授权记录，客户站的实际功能不受影响。'")
         .replace('平台授权已保存。', '已保存演示授权记录。')
       break
+    case 'customer':
+      source = required(source, /get\('customer'\) \?\? ''/, "get('customer') ?? 'HN-2401'")
+      break
     case 'tickets':
+      source = required(source, /params\.get\('customer'\) \|\| ''/, "params.get('customer') ?? 'HN-PV'")
       source = required(source, /function getHostOrigin\([\s\S]*?(?=function reportHeight)/, 'function postToHost() {}\n')
       source = required(source, /if \(frame && window\.parent !== window\) \{[\s\S]*?\n\}/, '')
       source = source.replace(/const frame = .*/, 'const frame = false').replace(/const hostOrigins = .*/, '')
       break
     case 'fixtures':
-      source = required(source, /    requests: \[/, [
-        "    tickets: [{ id: 'SV-0001', customerId: 'HN-PV', siteId: 'PV-01', type: 'configuration',",
-        "      subject: '核对东西区逆变器的网关归属', description: '请在网关与点表中核对两个分区的设备绑定。',",
-        "      priority: 2, status: 'submitted', createdAt: now, updatedAt: now, assignee: null,",
-        "      history: [{ id: 'request-1', role: 'customer', actor: '光伏值班人员', action: 'submitted',",
-        "        message: '请在网关与点表中核对两个分区的设备绑定。', time: now }] }],",
-        '    requests: [',
-      ].join('\n'))
+      source = "import { exampleTickets } from './example-tickets.js'\n" +
+        required(source, /    requests: \[/, '    tickets: exampleTickets(now),\n    requests: [')
       break
     case 'gateway-points':
       source = source.replace("'http://127.0.0.1:' + station.port", 'station.port')
@@ -200,6 +198,7 @@ export async function buildOps(out) {
   }
   await emit('manage/experience.css', await readFile(new URL('experience.css', import.meta.url), 'utf8'))
   await emit('manage/experience.js', await browserEntry('./ops/experience.js'))
+  await emit('manage/example-tickets.js', await readFile(new URL('example-tickets.js', import.meta.url), 'utf8'))
   for (const name of modules) {
     const source = await readFile(new URL(name + '.js', provider), 'utf8')
     await emit('manage/' + name + '.js', imports + adaptProvider(name, source))

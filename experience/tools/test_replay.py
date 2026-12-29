@@ -47,6 +47,35 @@ class ReplayTests(unittest.TestCase):
         for p in solar["points"]:
             self.assertEqual(p["gatewayId"], owners[p["id"].split(".")[0]])
 
+    def test_virtual_readings_keep_physical_sources_and_channels(self):
+        seen = set()
+        for profile, payload in self.samples.items():
+            points = payload["telemetry"]["points"]
+            gateway = payload["telemetry"]["delivery"]["gatewayId"]
+            scope = {p["id"]: p.get("gatewayId", gateway) for p in points}
+            archive = payload["calculated"]
+            self.assertTrue(archive["rows"])
+            self.assertEqual(archive["start"], replay.START_MS - 300000)
+            for row in archive["rows"]:
+                self.assertEqual({scope[key] for key in row["keys"]}, {row["gatewayId"]})
+                self.assertNotIn(row["id"], seen)
+                seen.add(row["id"])
+                self.assertEqual(len(row["values"]), 151 + replay.FRAME_COUNT)
+            first = archive["rows"][0]["values"]
+            for index in [0, 150, 151, len(first) - 1]:
+                time = archive["start"] + index * replay.INTERVAL_MS
+                if profile == "solar":
+                    raw = bound_values(time, payload["telemetry"]["site"]["bindings"])
+                    expected = raw["pv1.pdc"] - raw["pv1.p"]
+                    # The first row may be a phase-current average.
+                    if archive["rows"][0]["formula"].endswith("/ 3"):
+                        expected = sum(raw[f"pv1.i{p}"] for p in "abc") / 3
+                else:
+                    raw = sampled_values(time, "normal")
+                    expected = (raw["ess1.tmax"] - raw["ess1.tmin"] if profile == "storage"
+                                else sum(raw[f"out{i}.p"] for i in range(1, 5)))
+                self.assertAlmostEqual(first[index], expected)
+
     def test_snapshot_evidence(self):
         for payload in self.samples.values():
             snapshot = payload["telemetry"]

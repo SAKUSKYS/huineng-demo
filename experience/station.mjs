@@ -1,11 +1,14 @@
 import { frameAt, siteSummary, energySeries } from './portal/replay.mjs'
 import { analysis } from './analysis.mjs'
 import { historyRequest } from './history.mjs'
+import { calculatedReadings } from './calculated.mjs'
 import { administration } from './administration.mjs'
 import { monitoring } from './monitoring.mjs'
 import { workDesk } from './work.mjs'
+import { evidence } from './evidence.mjs'
 import { settings } from './settings.mjs'
 import { account } from './account.mjs'
+import { setupOperations, stationRules } from './operations-demo.mjs'
 
 const access = window.HNExperience
 const site = location.pathname.split('/')[1]
@@ -42,6 +45,7 @@ function makeModels(points) {
 async function start() {
   const [sample,activity] = await Promise.all([readAsset(site),readAsset(site+'-activity')])
   const {telemetry,frames}=sample
+  setupOperations(telemetry,session)
   window.hnReplayNow = () => {
     const elapsed = Math.max(0,Date.now()-access.started)
     return telemetry.timestamp+Math.floor(elapsed/telemetry.delivery.intervalMs)%(frames.length+1)*telemetry.delivery.intervalMs
@@ -75,7 +79,7 @@ async function start() {
       await settings(path,req,frame,site,access,readAsset,reply) ||
       await work(path,req,query,frame,reply)
     if (handled) return handled
-    if (path.startsWith('analysis/')) return analysis(path.slice(9),req,query,reply,()=>readAsset(site+'-history'))
+    if (path.startsWith('analysis/')) return analysis(path.slice(9),req,query,reply,()=>readAsset(site+'-history'),sample)
     if (req.method==='POST' && path==='session/logout') {
       access.logout()
       return reply({mode:'login',user:null,canSetup:false})
@@ -93,13 +97,15 @@ async function start() {
       return reply(result)
     }
     if (req.method!=='GET') return reply({error:'当前体验版本未开放此项操作，未提交任何更改。'},405)
-    const result=historyRequest(path,query,sample,elapsed,reply,readAsset) ||
+    const result=evidence(path,query,site,activity.events,frame,readAsset,reply) ||
+      historyRequest(path,query,sample,elapsed,reply,readAsset) ||
       administration(path,query,frame,user,reply) || monitoring(path,query,frame,readAsset,reply)
     const response = await result
     if (response) return response
     switch (path) {
       case 'session': return reply(session)
       case 'telemetry': return reply(frame)
+      case 'calculated-points': return calculatedReadings(sample,frame,query.get('id'),reply)
       case 'energy-history': return reply({samples:energySeries(sample,elapsed,Number(query.get('hours')||24))})
       case 'project-directory':
       case 'enterprise-operations':
@@ -111,7 +117,7 @@ async function start() {
       case 'example': return reply(await readAsset('drawing'))
       case 'draft': return reply(draft()||{revision:1,version:1,publishedRevision:1,doc:await readAsset('drawing')})
       case 'assets': return reply({assets:[],areas:[],devices:[],positions:[]})
-      case 'station-rules': return reply({rules:[],events:[],canManage:false})
+      case 'station-rules': return reply(stationRules(frame,telemetry.timestamp))
       case 'site-weather': return reply({status:'unconfigured'})
     }
     return reply({error:'当前体验版本暂未提供此项数据。'},404)

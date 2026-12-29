@@ -31,6 +31,13 @@
       else location.replace('/')
     },
     logout() { clear(); location.replace('/') },
+    serviceDesk() {
+      const customers = {enterprise:'LOCAL-PARK',power:'HN-ROOM',solar:'HN-PV',storage:'HN-ESS'}
+      if (!loggedIn() || !Object.hasOwn(customers,current)) return null
+      const customer = customers[current]
+      const tickets = JSON.parse(store.getItem(base+'ops.provider.v2') || 'null')?.tickets
+      return {customer,tickets:Array.isArray(tickets) ? tickets.filter(row=>row.customerId===customer) : null}
+    },
     policy(id,value) {
       if (!loggedIn() || !paths.includes(id)) return null
       const key=base+'policy.'+id

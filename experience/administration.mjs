@@ -214,6 +214,29 @@ function projectRuntime(frame, reply) {
   })
 }
 
+function deviceCare(query, frame, reply) {
+  const device = query.get('device')
+  const point = frame.points?.find(p=>p.id.split('.')[0]===device)
+  if (!point) return reply({error:'未找到对应设备'},404)
+  const at = days=>iso(frame.timestamp + 8*hour + days*dayMs).slice(0,19)
+  const date = days=>at(days).slice(0,10)
+  const record = (id,kind,days,note)=>({id,kind,actor:'设备维护组',at:at(days),note,bytes:0})
+  const task = (id,kind,title,days,due,note)=>({
+    ...record(id,kind,days,note),title:point.device+' · '+title,closed:false,history:[],
+    ...(due===null ? {} : {due:date(due),daysLeft:due,dueNow:due<=0}),
+  })
+  const items = [
+    task(1,'service','外观与标识保养',-30,0,'示例 · 核对设备铭牌、面板和通风口。'),
+    task(2,'test','通信与采样复核',-21,9,'示例 · 核对采集时间与点表映射。'),
+    {...task(3,'contract','年度维保',-90,275,'示例 · 包含季度巡检与年度复核。'),
+      vendor:'示例维保组',start:date(-90)},
+    task(4,'document','设备资料索引',-90,null,'示例 · '+device+' · '+frame.delivery.gatewayId+' · '+frame.site.name),
+    {...task(5,'service','上期例行保养',-60,-30,'示例 · 检查设备外观与标识。'),closed:true,dueNow:false,
+      history:[{...record(6,'complete',-30,'示例 · 标识清晰，已完成复核。'),result:'pass'}]},
+  ]
+  return reply({device,revision:1,canManage:false,today:date(0),items})
+}
+
 export function administration(path, query, frame, user, reply) {
   const started = globalThis.HNExperience?.started || frame.timestamp
   switch (path) {
@@ -226,5 +249,6 @@ export function administration(path, query, frame, user, reply) {
     case 'organization': return reply(organization(frame))
     case 'audit': return audit(query, started, user, reply)
     case 'spare-parts': return reply(spares(frame, started))
+    case 'device-care': return deviceCare(query,frame,reply)
   }
 }

@@ -17,6 +17,7 @@ PARTS = {
         "package.json", "package-lock.json", "tsconfig.json", "src", "public", "seed.json",
         "projects/*/project.json", "projects/scene-modules.json", "projects/enterprise-demo/src",
         "alarm_capture.py", "calculated_points.py", "customer_accounts.py", "gateway_receiver.py",
+        "feeder_review.py", "circuit_diagnostics.py",
         "history_statistics.py", "monitoring.py", "operations.py", "received_samples.py",
         "service_health.py", "station_rules.py",
     ],

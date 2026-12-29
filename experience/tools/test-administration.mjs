@@ -10,6 +10,18 @@ const user = { id: 'demo', username: '演示账号', name: '站点管理员', pe
 const get = (path, search = '', site = frame) =>
   administration(path, new URLSearchParams(search), site, user, (body, status = 200) => ({ body, status }))
 
+test('设备维保示例仅对应当前站点设备，含到期、执行中与归档记录',()=>{
+  const site = {...frame,delivery:{gatewayId:'demo'},points:[{id:'in1.p',device:'进线'}]}
+  const {body} = get('device-care','device=in1',site)
+  assert.equal(body.canManage,false)
+  assert.equal(body.today,'2026-06-17')
+  assert.deepEqual(new Set(body.items.map(row=>row.kind)),new Set(['service','test','contract','document']))
+  assert.ok(body.items.some(row=>row.dueNow && !row.closed))
+  assert.ok(body.items.some(row=>row.closed && row.history.length))
+  assert.ok(body.items.every(row=>row.title.includes('进线') && !row.bytes))
+  assert.equal(get('device-care','device=unknown',site).status,404)
+})
+
 test('项目运行状态只反映当前网关回放，服务和数据库不填健康结论或耗时', () => {
   const time = frame.timestamp + 2000
   const delivery = { mode: 'simulation', gatewayId: 'sample', connected: true, intervalMs: 2000,
