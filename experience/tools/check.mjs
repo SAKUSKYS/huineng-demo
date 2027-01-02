@@ -79,6 +79,11 @@ try {
   await page.exposeFunction('reportDemoIssue',problem)
   // Station API responses are created inside the tab, so network events alone miss them.
   await page.addInitScript(()=>{
+    // Record starts even when a slow first data request outlasts the entrance.
+    window.circuitStarts = 0
+    document.addEventListener('animationstart',event=>{
+      if(event.animationName==='hn-energize') window.circuitStarts++
+    })
     let active = window.fetch
     Object.defineProperty(window,'fetch',{configurable:true,get:()=>active,set:handler=>{
       active = async (input,init)=>{
@@ -92,6 +97,11 @@ try {
       }
     }})
   })
+
+  async function checkEntrance() {
+    await page.waitForFunction(()=>window.circuitStarts>0)
+    assert.equal(await page.evaluate(()=>window.circuitStarts),1,current+' 开屏应只播放一次')
+  }
 
   async function center() {
     await page.goto(base+'/')
@@ -143,6 +153,12 @@ try {
 
   await page.goto(base+'/solar/index.html#/points',{waitUntil:'commit'})
   await page.locator('#login').waitFor()
+  await checkEntrance()
+  await page.waitForFunction(()=>{
+    const wire = document.querySelector('.login-circuit use')
+    const offset = parseFloat(getComputedStyle(wire).strokeDashoffset)
+    return offset>0 && offset<100
+  })
   assert.equal(page.url(),base+'/')
   const usernameInput = page.locator('#username')
   const passwordInput = page.locator('#password')
@@ -165,6 +181,7 @@ try {
   await loginButton.click()
   await page.waitForURL(base+'/solar/#/points')
   await page.locator('.points-layout').waitFor()
+  assert.equal(await page.evaluate(()=>window.circuitStarts),0,'直达测点页不播放首页开屏')
   await page.reload()
   await page.locator('.points-layout').waitFor()
   assert.equal(page.url(),base+'/solar/#/points')
@@ -175,6 +192,7 @@ try {
   for (const site of stations) {
     await visit(site)
     await page.locator('.platform-content > :not(.route-missing)').first().waitFor()
+    await checkEntrance()
     await stationPage(site)
     if (all) {
       await checkMotion(site)
@@ -213,6 +231,11 @@ try {
   assert.ok(await page.evaluate(()=>!window.HNExperience.loggedIn() &&
     Object.keys(sessionStorage).every(key=>!key.startsWith('hn.demo.'))))
   await checkDefaults()
+  await checkEntrance()
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.reload()
+  await page.locator('#login').waitFor()
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.login-circuit')).animationName),'none')
   await loginButton.click()
   await page.locator('#center #load small').waitFor()
   assert.equal(page.url(),base+'/')

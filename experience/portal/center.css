@@ -25,7 +25,8 @@ footer{justify-content:center;padding-block:22px;color:var(--muted);font-size:13
 .title p{display:flex;align-items:center;font-size:clamp(16px,1.16vw,22px);letter-spacing:.15em;color:#e2f6ff;margin-top:20px}
 .title p span{width:1px;height:16px;background:#a9dafc99;margin-inline:20px}
 #login,dialog{background:#061c35ed;border:1px solid #4388b4bd;box-shadow:0 24px 90px #010c236b;border-radius:8px;padding:clamp(28px,2.7vw,48px);backdrop-filter:blur(18px)}
-#login{width:min(440px,100%);border-top:2px solid #62d5ff}
+#login{position:relative;width:min(440px,100%);border-top:2px solid #62d5ff}
+.login-circuit{position:absolute;inset:-11px 14px auto;width:calc(100% - 28px);height:20px;pointer-events:none;color:var(--cyan);opacity:0}
 #login h2{font-size:28px;letter-spacing:.05em;margin-bottom:30px}
 #login label{display:block;margin:19px 0 9px;font-size:15px;color:#d7e7f8}
 .input{display:flex;align-items:center;background:#0c2846;border:1px solid #36587b;border-radius:4px;color:#98badb;padding-left:15px}
@@ -92,6 +93,13 @@ dialog::backdrop{background:#020b1bb5}
   }
   #access .title{--entry-x:-4%}
   #login{animation-delay:45ms}
+  /* Match the single pass in the station's EntryCircuit without loading Vue on the portal. */
+  .login-circuit{animation:hn-energize 1080ms ease-out}
+  .login-circuit use{--head:100px;--tail:0px;stroke-dasharray:100 200;animation:hn-conduct 890ms cubic-bezier(.38,.04,.22,1) 70ms both}
+  .login-circuit use:nth-of-type(2){--head:7px;--tail:-93px;stroke-dasharray:7 200;stroke-width:6;opacity:.2}
+  .login-circuit use:last-child{--head:2px;--tail:-98px;stroke-dasharray:2 200;stroke-width:2.4;stroke:white}
+  @keyframes hn-energize{0%,100%{opacity:0}15%,64%{opacity:1}}
+  @keyframes hn-conduct{from{stroke-dashoffset:var(--head)}to{stroke-dashoffset:var(--tail)}}
   #login .input,#login .primary{
     animation:panel-in 350ms cubic-bezier(.32,.02,.16,1) 100ms backwards;
   }

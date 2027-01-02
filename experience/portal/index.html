@@ -42,6 +42,15 @@
       <p>配电监测<span></span>光伏运营<span></span>储能管理</p>
     </div>
     <form id="login" method="post">
+      <svg class="login-circuit" aria-hidden="true" focusable="false" viewBox="0 0 800 24" preserveAspectRatio="none">
+        <defs>
+          <path id="conductor" pathLength="100" vector-effect="non-scaling-stroke"
+            d="M0 12H82 C89 12 90 2 97 2 S105 12 112 12 S120 22 127 22 S135 12 142 12 H800"/>
+        </defs>
+        <use href="#conductor"/>
+        <use href="#conductor"/>
+        <use href="#conductor"/>
+      </svg>
       <h2>登录体验</h2>
       <label for="username">账号</label>
       <div class="input"><svg><use href="#user"/></svg><input id="username" maxlength="32" value="演示账号" autocomplete="off" required></div>
