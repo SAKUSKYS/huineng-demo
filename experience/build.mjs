@@ -184,12 +184,21 @@ try {
   const guard = '<script src="/guard.js"></script>'
   const language = ['<link rel="stylesheet" href="/i18n/language.css">',
     ...scripts.map(file => '<script src="/i18n/' + file + '"></script>'), guard].join('\n  ')
+  // Nginx caches plain CSS and JS names across incremental uploads. Keep
+  // public page URLs unchanged and invalidate only resources whose bytes changed.
+  const versions = new Map()
+  for (const file of ['center.css', 'appearance-bootstrap-v5.js', 'i18n/language.css', ...scripts.map(name => 'i18n/' + name)]) {
+    const hash = createHash('sha256').update(await readFile(join(out, file))).digest('hex').slice(0, 12)
+    versions.set('/' + file, hash)
+  }
   for (const file of await readdir(out, { recursive: true })) {
     if (!/(^|[\\/])index\.html$/.test(file)) continue
     const page = join(out, file)
     const source = await readFile(page, 'utf8')
     if (!source.includes(guard)) throw Error('缺少体验隔离脚本 ' + file)
-    await writeFile(page, source.replace(guard, language))
+    const html = source.replace(guard, language).replace(/(src|href)="(\/[^"]+)"/g,
+      (attr, key, path) => versions.has(path) ? key + '="' + path + '?v=' + versions.get(path) + '"' : attr)
+    await writeFile(page, html)
   }
   // Publish only after all components and samples were assembled.
   await rm(dist,{recursive:true,force:true})

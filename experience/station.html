@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071b35">
   <meta name="robots" content="noindex,nofollow">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; worker-src 'self' blob:; media-src 'self' blob:; font-src 'self' data:">
   <title>汇能智能 · 在线体验</title>
@@ -11,8 +12,14 @@
   <script src="/appearance-bootstrap-v5.js"></script>
   <style>
     html {color-scheme:dark;background:#071b35;color:#cfe8fd}
+    html[data-shape="electric-v2"] {background:#06172a}
+    html[data-shape="clarity"] {background:#111624}
+    html[data-theme="light"] {color-scheme:light;background:#e8f2ff;color:#173552}
+    html[data-theme="light"][data-shape="electric-v2"] {background:#eaf3fc}
+    html[data-theme="light"][data-shape="clarity"] {background:#f1f4fa}
     #loading {position:absolute;inset:40% 12px auto;text-align:center;font:16px system-ui}
     #loading a {color:#55d4ff;margin-left:12px}
+    html[data-theme="light"] #loading a {color:#0658a7}
     .experience-back {white-space:nowrap;color:var(--theme-text);font-size:13px;text-decoration:none;padding:5px}
     .experience-back:hover {text-decoration:underline}
     @media (max-width:760px){.experience-back {font-size:12px;padding:0}}

@@ -42,7 +42,7 @@ async function fetchAsset(route) {
 }
 
 try {
-  const context = await browser.newContext({viewport:{width:1640,height:928},serviceWorkers:'block'})
+  const context = await browser.newContext({viewport:{width:1640,height:928},serviceWorkers:'block',reducedMotion:'no-preference'})
   // Do not follow redirects, even if the initial destination is local.
   await context.route('**/*',async route=>{
     const request = route.request()
@@ -115,6 +115,31 @@ try {
     })
     if (!visible) problem('页面空白或没有访问权限')
   }
+  async function checkMotion(site) {
+    current = site+'/settings'
+    await page.goto(base+'/'+site+'/#/settings?tab=menu')
+    await page.locator('html[data-shape="electric-v1"] .menu-settings').waitFor()
+    const directory = page.locator('.settings-sections')
+    const position = await directory.boundingBox()
+    await directory.locator('a[href$="tab=monitoring"]').click()
+    await page.locator('.observing').waitFor()
+    // Inspect the shipped build, including the replay and language adapters.
+    await page.waitForFunction(()=>{
+      const animations = document.querySelector('.observing')?.getAnimations({subtree:true}) || []
+      const cards = animations.filter(a=>a.id==='component-in')
+      const rows = animations.filter(a=>a.id==='route-row')
+      return cards.length>=2 && cards.every(a=>parseFloat(a.effect.getKeyframes()[0].translate)>0) &&
+        rows.length>=2 && rows[0].effect.getTiming().delay<rows.at(-1).effect.getTiming().delay
+    })
+    assert.deepEqual(await directory.boundingBox(),position)
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await page.locator('html[data-motion="reduce"]').waitFor()
+    await directory.locator('a[href$="tab=menu"]').click()
+    await page.locator('.menu-settings').waitFor()
+    assert.equal(await page.evaluate(()=>document.getAnimations().some(a=>
+      ['settings-body','component-in','route-row'].includes(a.id))),false)
+    await page.emulateMedia({reducedMotion:'no-preference'})
+  }
 
   await page.goto(base+'/solar/index.html#/points',{waitUntil:'commit'})
   await page.locator('#login').waitFor()
@@ -152,6 +177,7 @@ try {
     await page.locator('.platform-content > :not(.route-missing)').first().waitFor()
     await stationPage(site)
     if (all) {
+      await checkMotion(site)
       const modules = sites[site].modules
       assert.ok(modules.length && modules.includes(sites[site].home))
       for (const name of modules) {
